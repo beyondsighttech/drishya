@@ -95,10 +95,10 @@ def download_asset(asset, cache, cancel, progress=lambda *args: None):
     try:
         request = Request(asset["url"], headers={"User-Agent": "Drishya/0.3"})
         total = 0
-        with urlopen(request, timeout=10) as source, temp.open("wb") as output:
+        with urlopen(request, timeout=30) as source, temp.open("wb") as output:
             while True:
                 check_cancel(cancel)
-                data = source.read(1024 * 1024)
+                data = source.read(256 * 1024)
                 if not data:
                     break
                 total += len(data)

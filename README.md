@@ -8,9 +8,10 @@ focus or navigator object, then review or copy the result.
 1. [Download Drishya 0.3.0](https://github.com/beyondsighttech/drishya/releases/download/v0.3.0/drishya-0.3.0.nvda-addon), open the file to install it, and restart NVDA.
 2. If the model is missing, Drishya offers **Download** or **Later**.
 3. Choose Download for the one-time, approximately **951 MB** model/runtime
-   download. Settings shows progress and allows cancellation.
-4. After installation, descriptions work offline. No GPU, separate Python,
-   Ollama or external API key is required.
+   download. Settings shows live progress; closing Settings lets the download
+   continue in the background, and **Cancel model download** (`Alt+M`) stops it.
+4. After installation, Drishya announces when it is ready and descriptions work
+   offline. No GPU, separate Python, Ollama or external API key is required.
 
 The release package is small. Only VisionPsy2 850M (Q8_0) and its CPU runtime are downloaded;
 weights are checksum-verified and stored in NVDA's configuration directory.

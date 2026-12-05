@@ -28,6 +28,10 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(VERSION, ADDON_VERSION)
         manifest = (tests.ROOT / "addon/manifest.ini").read_text(encoding="utf-8")
         self.assertIn(f"version = {VERSION}", manifest)
+        # NVDA Add-on Store requires canonical major.minor(.patch) with no leading zeros.
+        parts = VERSION.split(".")
+        self.assertIn(len(parts), (2, 3))
+        self.assertTrue(all(p.isdigit() and str(int(p)) == p for p in parts))
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

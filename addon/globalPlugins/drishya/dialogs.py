@@ -1,7 +1,7 @@
 """Native, keyboard-accessible dialogs using Windows system colours."""
 import wx
 
-from .settings import MODEL_NAME, Options
+from .settings import Options
 
 
 def heading(parent, text):
@@ -61,7 +61,7 @@ class ResultDialog(wx.Dialog):
     def show_result(self, text, model, seconds):
         self.text = text
         self.description.ChangeValue(text)
-        self.status.SetLabel(f"{model} · {seconds:.1f} seconds · Local description")
+        self.status.SetLabel(f"Local description · {seconds:.1f} seconds")
         self.copyButton.Enable()
         self.retryButton.Enable(self.can_retry)
         self.closeButton.SetLabel("&Close")
@@ -105,8 +105,6 @@ class SettingsDialog(wx.Dialog):
             grid.Add(control, 1, wx.EXPAND)
             return control
 
-        box.Add(wx.StaticText(self, label="Image description model: " + MODEL_NAME),
-                0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
         self.detail = field("Description &detail", wx.Choice, choices=["Concise", "Detailed"])
         self.detail.SetSelection(0 if options.detail == "concise" else 1)
         self.size = field("Maximum &image size", wx.Choice, choices=[f"{size} pixels" for size in self._sizes])
@@ -141,7 +139,7 @@ class SettingsDialog(wx.Dialog):
                        threads=self.threads.GetValue(), speak=self.speak.GetValue())
 
     def focus_initial(self):
-        self.detail.SetFocus()
+        (self.setupButton if self._setting_up else self.detail).SetFocus()
 
     def _save(self, event):
         self.on_save(self.read_options())
@@ -151,7 +149,7 @@ class SettingsDialog(wx.Dialog):
         self._setting_up = busy
         for control in (self.detail, self.size, self.threads, self.speak, self.saveButton):
             control.Enable(not busy)
-        self.setupButton.SetLabel("Cancel &download" if busy else "Download / verify &model")
+        self.setupButton.SetLabel("Cancel &model download" if busy else "Download / verify &model")
         self.status.SetLabel(message)
         if not busy:
             self.progress.SetValue(0)

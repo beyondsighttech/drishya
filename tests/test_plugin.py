@@ -182,9 +182,15 @@ class PluginTests(unittest.TestCase):
         self.plugin._runtime_installed = lambda: False
         self.plugin._offer_download()
         self.assertIsNotNone(self.plugin.downloadDialog)
-        self.assertIn("VisionPsy2 850M", self.plugin.downloadDialog.message)
+        self.assertIn("offline vision model", self.plugin.downloadDialog.message.lower())
         self.assertIn("951 MB", self.plugin.downloadDialog.message)
         self.assertFalse(self.plugin.setupController.busy)
+
+    def test_offer_download_skipped_while_download_is_running(self):
+        self.plugin._runtime_installed = lambda: False
+        self.plugin.setupController.busy = True
+        self.plugin._offer_download(force=True)
+        self.assertIsNone(self.plugin.downloadDialog)
 
     def test_installed_model_does_not_prompt(self):
         self.plugin._runtime_installed = lambda: True
@@ -218,10 +224,49 @@ class PluginTests(unittest.TestCase):
             self.plugin._session_changed(isNowLocked=True)
         self.assertIsNone(self.plugin.lastResult)
 
+    def test_closing_settings_keeps_download_running_in_background(self):
+        with patch.object(self.plugin, "_show_dialog"):
+            self.plugin._show_settings()
+        self.plugin.setupController.busy = True
+        self.plugin._setupPercent = 35
+        self.plugin._close_settings()
+        self.assertIsNone(self.plugin.settingsDialog)
+        self.assertTrue(self.plugin.setupController.busy)
+        self.assertIn("background", self.messages[-1].lower())
+
+    def test_reopening_settings_during_download_restores_progress_and_focus(self):
+        self.plugin.setupController.busy = True
+        self.plugin._setupPercent = 42
+        self.plugin._setupStatus = "Downloading offline model… 42%"
+        with patch.object(self.plugin, "_show_dialog"):
+            self.plugin._show_settings()
+        dialog = self.plugin.settingsDialog
+        self.assertTrue(dialog._setting_up)
+        self.assertEqual(dialog.progress.GetValue(), 42)
+        self.assertIn("42%", dialog.status.GetLabel())
+        self.assertIn("Cancel", dialog.setupButton.GetLabel())
+        self.assertFalse(dialog.saveButton.IsEnabled())
+
+    def test_menu_stays_accessible_while_downloading_without_capturing(self):
+        self.plugin.setupController.busy = True
+        self.plugin._setupPercent = 50
+        self.module.capture_snapshot = lambda: self.fail("Captured screen during download")
+        observed, pending = [], []
+        self.plugin._open_menu = lambda *args: observed.append(args)
+        with patch.object(wx, "CallAfter", side_effect=lambda fn, *args: pending.append((fn, args))):
+            self.plugin.script_drishyaMenu(None)
+        self.assertEqual(len(pending), 1)
+        pending[0][0](*pending[0][1])
+        self.assertEqual(observed, [(None, None, None, None, True)])
+
     def test_cancelled_setup_replaces_closed_engine(self):
         previous = self.plugin.engine
         previous.close()
+        with patch.object(self.plugin, "_show_dialog"):
+            self.plugin._show_settings()
         self.plugin.setupController.busy = True
-        self.plugin._close_settings()
+        self.plugin._setup(self.plugin.settingsDialog)
+        self.assertFalse(self.plugin.setupController.busy)
         self.assertIsNot(self.plugin.engine, previous)
         self.assertFalse(self.plugin.engine._shutdown.is_set())
+        self.assertIn("cancelled", self.messages[-1].lower())

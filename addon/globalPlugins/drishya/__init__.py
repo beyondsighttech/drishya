@@ -30,7 +30,6 @@ from .settings import (
     MMPROJ_FILE,
     MMPROJ_SIZE,
     MODEL_FILE,
-    MODEL_NAME,
     MODEL_SIZE,
     Options,
 )
@@ -51,6 +50,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.downloadDialog = None
         self._menuOpen = False
         self._capturePending = False
+        self._setupPercent = 0
+        self._setupStatus = ""
         self._promptTimer = None
         self.lastResult = None
         self.image = None
@@ -95,7 +96,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     @script(description="Open the Drishya local image description menu", gesture="kb:NVDA+shift+i")
     def script_drishyaMenu(self, gesture):
-        if self._capturePending or not self._can_start_capture():
+        if self._capturePending or not self._allowed() or self._menuOpen:
+            return
+        if self.downloadDialog:
+            self.downloadDialog.Raise()
+            return
+        if self.controller.busy or self.controller.running:
+            ui.message("A description is already in progress. Close the result window to cancel.")
+            return
+        if self.setupController.busy or self.setupController.running:
+            wx.CallAfter(self._open_menu, None, None, None, None, True)
             return
         focus = self._location(api.getFocusObject())
         nav = self._location(api.getNavigatorObject())
@@ -123,8 +133,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if self.downloadDialog:
             self.downloadDialog.Raise()
             return False
-        if self.controller.busy or self.controller.running or self.setupController.busy or self.setupController.running:
-            ui.message("Drishya is busy. Close the current dialog to cancel first.")
+        if self.setupController.busy:
+            ui.message(f"Downloading the offline model ({self._setupPercent}%). Open Drishya settings to check progress or cancel.")
+            return False
+        if self.setupController.running:
+            ui.message("Model download is cancelling. Please wait a moment.")
+            return False
+        if self.controller.busy or self.controller.running:
+            ui.message("A description is already in progress. Close the result window to cancel.")
             return False
         return True
 
@@ -158,7 +174,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             self._capturePending = False
         on_capture(snapshot, capture_error)
 
-    def _open_menu(self, snapshot, focus, nav, capture_error=None):
+    def _open_menu(self, snapshot, focus, nav, capture_error=None, downloading=False):
         if not self._allowed() or self._menuOpen:
             return
         menu = wx.Menu()
@@ -173,16 +189,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             gui.mainFrame.Bind(wx.EVT_MENU, lambda event: wx.CallAfter(callback), id=entry.GetId())
             handlers.append(entry.GetId())
 
-        item("&Entire screen", lambda: describe("Entire screen"))
-        item("Current &focus", lambda: describe("Current focus", focus), focus is not None)
-        item("&Navigator object", lambda: describe("Navigator object", nav), nav is not None)
+        can_describe = not downloading
+        item("&Entire screen", lambda: describe("Entire screen"), can_describe)
+        item("Current &focus", lambda: describe("Current focus", focus), can_describe and focus is not None)
+        item("&Navigator object", lambda: describe("Navigator object", nav), can_describe and nav is not None)
         menu.AppendSeparator()
         item("&Last description", self._show_last, self.lastResult is not None)
         item("&Settings…", self._show_settings)
         gui.mainFrame.prePopup()
         self._menuOpen = True
         try:
-            ui.message("Drishya image description menu")
+            if downloading:
+                message = (f"Drishya menu. Downloading offline model, {self._setupPercent} percent."
+                           if self.setupController.busy else "Drishya menu. Cancelling model download.")
+            else:
+                message = "Drishya image description menu"
+            ui.message(message)
             gui.mainFrame.PopupMenu(menu)
         finally:
             self._menuOpen = False
@@ -294,6 +316,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.settingsDialog = SettingsDialog(gui.mainFrame, self.options(), self._save_options,
                                               self._setup, self._runtime_installed)
         self.settingsDialog.on_close = self._close_settings
+        if self.setupController.busy:
+            self.settingsDialog.set_setup_state(
+                True, self._setupStatus or f"Downloading offline model… {self._setupPercent}%")
+            self.settingsDialog.progress.SetValue(self._setupPercent)
+        elif self.setupController.running:
+            self.settingsDialog.status.SetLabel("Cancelling model download…")
         self._show_dialog(self.settingsDialog)
 
     def _runtime_installed(self):
@@ -306,17 +334,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         return any((self.runtime / "llama").rglob("llama-server.exe"))
 
     def _offer_download(self, force=False):
-        if not self._allowed() or self._runtime_installed() or self.downloadDialog:
+        if (not self._allowed() or self._runtime_installed() or self.downloadDialog
+                or self.setupController.busy or self.setupController.running):
             return
         if not force and (self._menuOpen or self._capturePending or self.settingsDialog or self.resultDialog or
                           config.conf["drishya"].get("setup_prompt_version", "") == ADDON_VERSION):
             return
         config.conf["drishya"]["setup_prompt_version"] = ADDON_VERSION
         dialog = MessageDialog(gui.mainFrame,
-            "Welcome to Drishya. Download the " + MODEL_NAME + " image description model to get started. "
+            "Welcome to Drishya. Download the offline vision model to get started. "
             f"The one-time download is about {DOWNLOAD_SIZE_MB} MB and needs internet. "
             "Descriptions work offline afterward. Download now?",
-            title="Drishya — download image description model", buttons=())
+            title="Drishya — download offline model", buttons=())
         dialog.addButton(ReturnCode.YES, "&Download", callback=lambda payload: self._download_answer(True))
         dialog.addButton(ReturnCode.NO, "&Later", defaultFocus=True, fallbackAction=True,
                          callback=lambda payload: self._download_answer(False))
@@ -332,15 +361,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if not self._allowed():
             return
         self._show_settings()
-        if self.settingsDialog:
+        if self.settingsDialog and not self.setupController.busy:
             self._setup(self.settingsDialog)
 
-    def _close_settings(self):
-        if self.setupController.cancel() and not self._terminated:
-            self._recycle_engine()
+    def _close_settings(self, announce=True):
         dialog, self.settingsDialog = self.settingsDialog, None
         if dialog:
             dialog.Destroy()
+        if dialog and announce and not self._terminated and self.setupController.busy and self._allowed():
+            ui.message("Model download continuing in the background. Open Drishya settings to check progress or cancel.")
 
     def _save_options(self, options):
         for name, value in dataclasses.asdict(options).items():
@@ -362,16 +391,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return
         if self.setupController.busy:
             self.setupController.cancel()
+            self._setupPercent = 0
+            self._setupStatus = ""
             self._recycle_engine()
-            dialog.set_setup_state(False, "Setup cancelled. You can retry.")
+            dialog.set_setup_state(False, "Download cancelled. You can retry anytime.")
+            ui.message("Model download cancelled.")
             return
         if self.setupController.running:
-            ui.message("Setup is still cancelling. Please try again in a moment.")
+            ui.message("Download is still cancelling. Please try again in a moment.")
             return
         lock = json.loads((self.package / "runtime-lock.json").read_text(encoding="utf-8"))
-        dialog.set_setup_state(True, "Downloading and verifying the image description model…")
+        self._setupPercent = 0
+        self._setupStatus = "Downloading offline model… 0%"
+        dialog.set_setup_state(True, self._setupStatus)
+        dialog.progress.SetValue(0)
         dialog.setupButton.SetFocus()
-        ui.message("Downloading the " + MODEL_NAME + " model. Press Escape to cancel.")
+        ui.message("Downloading the offline model. You can close Settings; the download will continue in the background.")
         engine = self.engine
         expected_generation = self.setupController.generation + 1
         totals = {a["name"]: a["size"] for a in lock["assets"]}
@@ -386,9 +421,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 wx.CallAfter(update, percent)
 
         def update(percent):
-            if (not self._terminated and self.settingsDialog is dialog
-                    and self.setupController.generation == expected_generation):
-                dialog.progress.SetValue(percent)
+            if not self._terminated and self.setupController.generation == expected_generation:
+                self._setupPercent = percent
+                self._setupStatus = ("Verifying offline model…" if percent >= 100
+                                     else f"Downloading offline model… {percent}%")
+                if self.settingsDialog:
+                    self.settingsDialog.progress.SetValue(percent)
+                    self.settingsDialog.status.SetLabel(self._setupStatus)
 
         def work(cancel):
             engine.close()
@@ -397,16 +436,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             return True
 
         def done(value):
+            self._setupPercent = 0
+            self._setupStatus = ""
             self.engine = Engine(self.runtime)
-            if self.settingsDialog is dialog:
-                dialog.set_setup_state(False, "Setup complete. Ready offline.")
-                ui.message("Drishya model is ready. You can describe images offline.")
+            if self.settingsDialog:
+                self.settingsDialog.set_setup_state(False, "Model installed. Ready offline.")
+            if self._allowed():
+                ui.message("Drishya is ready. You can now describe images offline.")
 
         def failed(error):
+            self._setupPercent = 0
+            self._setupStatus = ""
             self.engine = Engine(self.runtime)
-            if self.settingsDialog is dialog:
-                dialog.set_setup_state(False, "Setup failed: " + str(error))
-                ui.message("Drishya setup failed. " + str(error))
+            if self.settingsDialog:
+                self.settingsDialog.set_setup_state(False, "Download failed: " + str(error))
+            if self._allowed():
+                ui.message("Drishya model download failed. " + str(error))
 
         self.setupController.start(work, done, failed)
 
@@ -418,7 +463,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         if self._terminated:
             return
         self._close_result()
-        self._close_settings()
+        self._close_settings(announce=False)
         if self.downloadDialog:
             self.downloadDialog.Destroy()
             self.downloadDialog = None
@@ -432,7 +477,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self.controller.close()
         self.setupController.close()
         self._close_result()
-        self._close_settings()
+        self._close_settings(announce=False)
         if self._promptTimer:
             self._promptTimer.Stop()
         if self.downloadDialog:
