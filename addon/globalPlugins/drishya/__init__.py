@@ -23,7 +23,17 @@ from .controller import JobController
 from .dialogs import ResultDialog, SettingsDialog
 from .engine import Engine
 from .geometry import Rect
-from .settings import ADDON_VERSION, MODEL_NAME, CONFIG_SPEC, Options
+from .settings import (
+    ADDON_VERSION,
+    CONFIG_SPEC,
+    DOWNLOAD_SIZE_MB,
+    MMPROJ_FILE,
+    MMPROJ_SIZE,
+    MODEL_FILE,
+    MODEL_NAME,
+    MODEL_SIZE,
+    Options,
+)
 
 addonHandler.initTranslation()
 
@@ -289,8 +299,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def _runtime_installed(self):
         if not (self.runtime / "inventory.json").is_file():
             return False
-        for name, size in (("SmolVLM2-500M-Video-Instruct-Q8_0.gguf", 436808704),
-                           ("mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf", 199470624)):
+        for name, size in ((MODEL_FILE, MODEL_SIZE), (MMPROJ_FILE, MMPROJ_SIZE)):
             path = self.runtime / "models" / name
             if not path.is_file() or path.stat().st_size != size:
                 return False
@@ -305,7 +314,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         config.conf["drishya"]["setup_prompt_version"] = ADDON_VERSION
         dialog = MessageDialog(gui.mainFrame,
             "Welcome to Drishya. Download the " + MODEL_NAME + " image description model to get started. "
-            "The one-time download is about 662 MB and needs internet. "
+            f"The one-time download is about {DOWNLOAD_SIZE_MB} MB and needs internet. "
             "Descriptions work offline afterward. Download now?",
             title="Drishya — download image description model", buttons=())
         dialog.addButton(ReturnCode.YES, "&Download", callback=lambda payload: self._download_answer(True))
@@ -362,7 +371,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         lock = json.loads((self.package / "runtime-lock.json").read_text(encoding="utf-8"))
         dialog.set_setup_state(True, "Downloading and verifying the image description model…")
         dialog.setupButton.SetFocus()
-        ui.message("Downloading the SmolVLM2 model. Press Escape to cancel.")
+        ui.message("Downloading the " + MODEL_NAME + " model. Press Escape to cancel.")
         engine = self.engine
         expected_generation = self.setupController.generation + 1
         totals = {a["name"]: a["size"] for a in lock["assets"]}

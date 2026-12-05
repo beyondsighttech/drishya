@@ -182,7 +182,8 @@ class PluginTests(unittest.TestCase):
         self.plugin._runtime_installed = lambda: False
         self.plugin._offer_download()
         self.assertIsNotNone(self.plugin.downloadDialog)
-        self.assertIn("SmolVLM2", self.plugin.downloadDialog.message)
+        self.assertIn("VisionPsy2 850M", self.plugin.downloadDialog.message)
+        self.assertIn("951 MB", self.plugin.downloadDialog.message)
         self.assertFalse(self.plugin.setupController.busy)
 
     def test_installed_model_does_not_prompt(self):

@@ -34,7 +34,7 @@ result = ResultDialog(None, "Navigator object", lambda: None, lambda: None, lamb
 result.show_result("A photo-library interface with a dark blue header and a white background. "
                    "A mountain illustration is on the left and a blue Upload button is at the bottom right. "
                    "Visible text includes Photo Library, Summer holiday, and 12 photos selected.",
-                   "SmolVLM2 500M Q8", 4.2)
+                   "VisionPsy2 850M Q8", 4.2)
 result.Show()
 
 def first():

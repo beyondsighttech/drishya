@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .assets import Cancelled, check_cancel, verify_runtime
-from .protocol import parse_smol, smol_request
+from .protocol import parse_response, vision_request
 from .port_owner import peer_is_owned
+from .settings import MMPROJ_FILE, MODEL_DISPLAY, MODEL_FILE
 
 
 class InferenceError(Exception):
@@ -150,6 +151,17 @@ class Engine:
         self.close()
         self._shutdown.clear()
 
+    def _server_command(self, executable, threads):
+        return [
+            str(executable),
+            "-m", str(self.runtime / "models" / MODEL_FILE),
+            "--mmproj", str(self.runtime / "models" / MMPROJ_FILE),
+            "--host", "127.0.0.1", "--port", str(self.port), "--api-key", self.key,
+            "--jinja", "--chat-template-kwargs", '{"enable_thinking":false}',
+            "--image-min-tokens", "64", "--image-max-tokens", "3072",
+            "-c", "4096", "-t", str(threads), "-np", "1", "-ngl", "0", "--no-mmproj-offload",
+        ]
+
     def _start(self, threads, cancel):
         with self._process_lock:
             if self.process and self.process.poll() is None and self.threads == threads:
@@ -166,10 +178,7 @@ class Engine:
             reservation.bind(("127.0.0.1", 0))
             self.port = reservation.getsockname()[1]
         self.key = secrets.token_urlsafe(32)
-        command = [str(executables[0]), "-m", str(self.runtime / "models/SmolVLM2-500M-Video-Instruct-Q8_0.gguf"),
-                   "--mmproj", str(self.runtime / "models/mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf"),
-                   "--host", "127.0.0.1", "--port", str(self.port), "--api-key", self.key,
-                   "-c", "4096", "-t", str(threads), "-np", "1", "-ngl", "0", "--no-mmproj-offload"]
+        command = self._server_command(executables[0], threads)
         with self._process_lock:
             check_cancel(self._shutdown)
             check_cancel(cancel)
@@ -195,12 +204,12 @@ class Engine:
         started = time.monotonic()
         try:
             self._start(threads, cancel)
-            text = parse_smol(local_json(self.port, "/v1/chat/completions", self.key,
-                                         smol_request(image.png, detail), cancel, 90,
-                                         owned_pid=self.process.pid), detail)
+            text = parse_response(local_json(self.port, "/v1/chat/completions", self.key,
+                                             vision_request(image.png, detail), cancel, 120,
+                                             owned_pid=self.process.pid), detail)
             check_cancel(cancel)
             check_cancel(self._shutdown)
-            return Result(text, time.monotonic() - started, "SmolVLM2 500M Q8")
+            return Result(text, time.monotonic() - started, MODEL_DISPLAY)
         except Exception:
             with self._process_lock:
                 process, self.process = self.process, None

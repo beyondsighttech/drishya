@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from urllib.request import Request, urlopen
 
-BUDGET = 1_000_000_000
+BUDGET = 1_200_000_000
 _install_lock = threading.Lock()
 
 
@@ -93,7 +93,7 @@ def download_asset(asset, cache, cancel, progress=lambda *args: None):
         return target
     temp = target.with_name(target.name + ".partial")
     try:
-        request = Request(asset["url"], headers={"User-Agent": "Drishya/0.1"})
+        request = Request(asset["url"], headers={"User-Agent": "Drishya/0.3"})
         total = 0
         with urlopen(request, timeout=10) as source, temp.open("wb") as output:
             while True:
@@ -126,7 +126,7 @@ def extract_archive(source, destination, cancel, only_library=False):
                 raise ValueError("Symlinks are not allowed in runtime archives.")
             total += member.file_size
             if total > BUDGET:
-                raise ValueError("Expanded runtime exceeds the 1 GB disk budget.")
+                raise ValueError("Expanded runtime exceeds the 1.2 GB disk budget.")
             if member.is_dir():
                 continue
             if only_library and member.filename != "cactus/libcactus.dll":
@@ -146,7 +146,7 @@ def write_inventory(root, lock=None):
     files = [{"path": p.relative_to(root).as_posix(), "size": p.stat().st_size, "sha256": digest(p)}
              for p in sorted(root.rglob("*")) if p.is_file() and p.name != "inventory.json"]
     if sum(f["size"] for f in files) > BUDGET - 2_000_000:
-        raise ValueError("Installed runtime exceeds the 1 GB disk budget.")
+        raise ValueError("Installed runtime exceeds the 1.2 GB disk budget.")
     inventory = {"schema": 1, "files": files}
     if lock is not None:
         inventory["lock_sha256"] = lock_fingerprint(lock)
@@ -221,7 +221,7 @@ def install_runtime(lock, runtime, cache, cancel, progress=lambda *args: None, c
     runtime = Path(runtime)
     runtime.parent.mkdir(parents=True, exist_ok=True)
     if sum(a["size"] for a in lock["assets"]) > BUDGET:
-        raise ValueError("Runtime downloads exceed the 1 GB budget.")
+        raise ValueError("Runtime downloads exceed the 1.2 GB budget.")
     with _install_lock, installation_guard(runtime):
         check_cancel(cancel)
         recover_installation(runtime, cancel)

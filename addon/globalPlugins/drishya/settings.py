@@ -1,8 +1,14 @@
 """Validated options, independent of NVDA's configuration implementation."""
 from dataclasses import dataclass
 
-ADDON_VERSION = "0.2.1"
-MODEL_NAME = "SmolVLM2 500M"
+ADDON_VERSION = "0.3.0"
+MODEL_NAME = "VisionPsy2 850M"
+MODEL_DISPLAY = "VisionPsy2 850M Q8"
+MODEL_FILE = "VisionPsy2-850M-q8_0.gguf"
+MODEL_SIZE = 811843584
+MMPROJ_FILE = "mmproj-VisionPsy2-850M-q8.gguf"
+MMPROJ_SIZE = 113564288
+DOWNLOAD_SIZE_MB = 951
 
 CONFIG_SPEC = {
     "detail": "option('concise', 'detailed', default='concise')",

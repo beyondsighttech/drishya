@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.3.0
+
+- Upgrade the local vision-language model from SmolVLM2 500M to **VisionPsy2 850M (Q8_0)** (`qvac/VisionPsy2-850M-GGUF`, built on Qwen3.5-0.8B) for substantially stronger OCR, document understanding, and visual perception.
+- Configure `llama-server` with `--jinja`, non-thinking mode (`--chat-template-kwargs '{"enable_thinking":false}'`), and native dynamic image token limits (`--image-min-tokens 64 --image-max-tokens 3072`).
+- Place image content before text in vision requests as expected by VisionPsy2, defensively strip any `<think>` tags from responses, and raise the installed runtime disk budget to 1.2 GB for the lossless Q8_0 weights (~951 MB one-time download).
+- Prompt existing users on upgrade to download and verify the new VisionPsy2 850M runtime (atomically replacing the previous SmolVLM2 runtime).
+
 ## 0.2.1
 
 - Open Drishya settings from NVDA’s Tools menu.

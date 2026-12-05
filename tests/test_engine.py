@@ -5,7 +5,8 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import tests
-from drishya.engine import local_json, Cancelled, InferenceError
+from drishya.engine import Engine, local_json, Cancelled, InferenceError
+from drishya.settings import MMPROJ_FILE, MODEL_FILE
 
 
 class EngineTests(unittest.TestCase):
@@ -92,3 +93,18 @@ class EngineTests(unittest.TestCase):
                 local_json(self.server.server_port, "/test", "secret", {"image": "private"},
                            threading.Event(), 2, owned_pid=os.getpid())
         self.assertIsNone(self.headers_seen)
+
+    def test_server_command_configures_visionpsy2_non_thinking_mode(self):
+        eng = Engine("/runtime")
+        eng.port = 12345
+        eng.key = "tok"
+        cmd = eng._server_command("/runtime/llama/llama-server.exe", 4)
+        self.assertIn("--jinja", cmd)
+        kwargs_index = cmd.index("--chat-template-kwargs")
+        self.assertEqual(json.loads(cmd[kwargs_index + 1]), {"enable_thinking": False})
+        self.assertEqual(cmd[cmd.index("--image-min-tokens") + 1], "64")
+        self.assertEqual(cmd[cmd.index("--image-max-tokens") + 1], "3072")
+        self.assertTrue(cmd[cmd.index("-m") + 1].endswith(MODEL_FILE))
+        self.assertTrue(cmd[cmd.index("--mmproj") + 1].endswith(MMPROJ_FILE))
+        self.assertEqual(cmd[cmd.index("-ngl") + 1], "0")
+        self.assertIn("--no-mmproj-offload", cmd)

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "addon/globalPlugins/drishya"))
 from assets import BUDGET, verify_runtime
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 
 def build_package(destination, full=False, runtime=None, addon_root=None):
@@ -27,14 +27,14 @@ def build_package(destination, full=False, runtime=None, addon_root=None):
                   for p in sorted(runtime.rglob("*")) if p.is_file()]
     installed_size = sum(p.stat().st_size for p, _ in files)
     if installed_size >= BUDGET:
-        raise ValueError("Complete add-on exceeds the 1 GB installed disk budget.")
+        raise ValueError("Complete add-on exceeds the 1.2 GB installed disk budget.")
     name = f"drishya-{VERSION}" + ("-offline" if full else "") + ".nvda-addon"
     target = destination / name
     temporary = target.with_suffix(".partial")
     try:
         with zipfile.ZipFile(temporary, "w", allowZip64=True) as archive:
             for source, name in files:
-                info = zipfile.ZipInfo(name, date_time=(2026, 11, 23, 0, 0, 0))
+                info = zipfile.ZipInfo(name, date_time=(2026, 12, 5, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_STORED if full else zipfile.ZIP_DEFLATED
                 info.external_attr = 0o100644 << 16
                 with source.open("rb") as reader, archive.open(info, "w", force_zip64=True) as writer:

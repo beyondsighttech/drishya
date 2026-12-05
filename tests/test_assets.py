@@ -8,7 +8,7 @@ import unittest
 import zipfile
 from pathlib import Path
 import tests
-from drishya.assets import download_asset, extract_archive, install_runtime, verify_runtime, runtime_location, Cancelled
+from drishya.assets import BUDGET, download_asset, extract_archive, install_runtime, verify_runtime, runtime_location, Cancelled
 
 
 class AssetTests(unittest.TestCase):
@@ -82,7 +82,7 @@ class AssetTests(unittest.TestCase):
 
     def test_budget_enforced_before_download(self):
         asset = self.asset()
-        asset["size"] = 1_000_000_001
+        asset["size"] = BUDGET + 1
         with self.assertRaises(ValueError):
             install_runtime({"assets": [asset]}, self.root / "runtime", self.root / "cache", threading.Event())
 

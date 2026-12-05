@@ -5,7 +5,7 @@ import re
 DETAILS = ("concise", "detailed")
 
 
-def smol_request(png, detail):
+def vision_request(png, detail):
     if detail not in DETAILS:
         raise ValueError("Choose concise or detailed descriptions.")
     if not png or len(png) > 16 * 1024 * 1024:
@@ -17,9 +17,9 @@ def smol_request(png, detail):
               "Only describe what is visible. Do not guess unreadable text or hidden details.")
     return {
         "messages": [{"role": "user", "content": [
-            {"type": "text", "text": prompt},
             {"type": "image_url", "image_url": {
                 "url": "data:image/png;base64," + base64.b64encode(png).decode("ascii")}},
+            {"type": "text", "text": prompt},
         ]}],
         "max_tokens": 140 if detail == "concise" else 220,
         "temperature": 0.0,
@@ -27,14 +27,16 @@ def smol_request(png, detail):
     }
 
 
-def parse_smol(payload, detail=None):
+def parse_response(payload, detail=None):
     try:
         text = payload["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
         raise ValueError("The local model returned an invalid response. Try again.") from None
-    if not isinstance(text, str) or not text.strip():
+    if not isinstance(text, str):
         raise ValueError("The local model returned an empty description. Try again.")
-    text = text.strip()
+    text = re.sub(r"<think>.*?</think>\s*", "", text, flags=re.DOTALL).strip()
+    if not text:
+        raise ValueError("The local model returned an empty description. Try again.")
     if detail is None:
         return text
     if detail not in DETAILS:

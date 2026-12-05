@@ -1,18 +1,18 @@
 # Drishya
 
-Image descriptions for NVDA using **SmolVLM2 500M**. Describe the screen, current
+Image descriptions for NVDA using **VisionPsy2 850M (Q8_0)**. Describe the screen, current
 focus or navigator object, then review or copy the result.
 
 ## Installation
 
-1. [Download Drishya 0.2.1](https://github.com/beyondsighttech/drishya/releases/download/v0.2.1/drishya-0.2.1.nvda-addon), open the file to install it, and restart NVDA.
+1. [Download Drishya 0.3.0](https://github.com/beyondsighttech/drishya/releases/download/v0.3.0/drishya-0.3.0.nvda-addon), open the file to install it, and restart NVDA.
 2. If the model is missing, Drishya offers **Download** or **Later**.
-3. Choose Download for the one-time, approximately **662 MB** model/runtime
+3. Choose Download for the one-time, approximately **951 MB** model/runtime
    download. Settings shows progress and allows cancellation.
 4. After installation, descriptions work offline. No GPU, separate Python,
    Ollama or external API key is required.
 
-The release package is small. Only SmolVLM2 and its CPU runtime are downloaded;
+The release package is small. Only VisionPsy2 850M (Q8_0) and its CPU runtime are downloaded;
 weights are checksum-verified and stored in NVDA's configuration directory.
 If you choose Later, download from Settings whenever convenient. Attempting a
 description without the model also offers the download.

@@ -1,7 +1,7 @@
 """Native, keyboard-accessible dialogs using Windows system colours."""
 import wx
 
-from .settings import Options
+from .settings import MODEL_NAME, Options
 
 
 def heading(parent, text):
@@ -105,7 +105,7 @@ class SettingsDialog(wx.Dialog):
             grid.Add(control, 1, wx.EXPAND)
             return control
 
-        box.Add(wx.StaticText(self, label="Image description model: SmolVLM2 500M"),
+        box.Add(wx.StaticText(self, label="Image description model: " + MODEL_NAME),
                 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
         self.detail = field("Description &detail", wx.Choice, choices=["Concise", "Detailed"])
         self.detail.SetSelection(0 if options.detail == "concise" else 1)

@@ -4,17 +4,30 @@ import unittest
 import zipfile
 from pathlib import Path
 import tests
-from tools.build import build_package
-from drishya.assets import write_inventory
+from tools.build import VERSION, build_package
+from drishya.assets import BUDGET, write_inventory
+from drishya.settings import ADDON_VERSION, MMPROJ_FILE, MMPROJ_SIZE, MODEL_FILE, MODEL_SIZE
 
 
 class BuildTests(unittest.TestCase):
-    def test_release_downloads_only_smol_and_its_runtime(self):
-        lock = json.loads((tests.ROOT / "runtime-lock.json").read_text())
+    def test_release_downloads_only_visionpsy2_and_its_runtime(self):
+        root_lock_text = (tests.ROOT / "runtime-lock.json").read_text(encoding="utf-8")
+        addon_lock_text = (tests.ROOT / "addon/globalPlugins/drishya/runtime-lock.json").read_text(encoding="utf-8")
+        self.assertEqual(root_lock_text, addon_lock_text)
+        lock = json.loads(root_lock_text)
         self.assertEqual(len(lock["assets"]), 3)
-        self.assertFalse(any("mirage" in a["name"].lower() or "python" in a["name"].lower()
-                             or "cactus" in a["name"].lower() for a in lock["assets"]))
-        self.assertLess(sum(a["size"] for a in lock["assets"]), 1_000_000_000)
+        by_name = {a["name"]: a for a in lock["assets"]}
+        self.assertIn(MODEL_FILE, by_name)
+        self.assertIn(MMPROJ_FILE, by_name)
+        self.assertEqual(by_name[MODEL_FILE]["size"], MODEL_SIZE)
+        self.assertEqual(by_name[MMPROJ_FILE]["size"], MMPROJ_SIZE)
+        self.assertFalse(any("smol" in a["name"].lower() or "mirage" in a["name"].lower()
+                             or "python" in a["name"].lower() or "cactus" in a["name"].lower()
+                             for a in lock["assets"]))
+        self.assertLess(sum(a["size"] for a in lock["assets"]), BUDGET)
+        self.assertEqual(VERSION, ADDON_VERSION)
+        manifest = (tests.ROOT / "addon/manifest.ini").read_text(encoding="utf-8")
+        self.assertIn(f"version = {VERSION}", manifest)
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
